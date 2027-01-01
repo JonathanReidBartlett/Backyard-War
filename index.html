@@ -53,7 +53,7 @@ function draw(){
     ctx.fillStyle='#000a'; ctx.fillRect(e.x-10,y-E.r-7,20,3); ctx.fillStyle='#7dff6a'; ctx.fillRect(e.x-10,y-E.r-7,20*Math.max(0,e.hp)/e.max,3);
   }
   for(const s of G.shots){
-    if(s.splash) ring(s.x,s.y,s.r*(1-s.life*2),'#bfeaff');
+    if(s.splash){ circle(s.x,s.y,s.r,'#8fd8ff55'); ring(s.x,s.y,s.r*(1-s.life*2),'#e6f8ff'); }
     else { const f=1-s.life/0.12; circle(s.x+(s.tx-s.x)*f,s.y+(s.ty-s.y)*f,3,'#fff'); }
   }
   if(G.wave===0 && !G.over) text('Tap + to build, then start the wave',200,30,15);

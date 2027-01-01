@@ -59,7 +59,7 @@ function step(g,dt){
   if (g.over) return;
   const L=LEVELS[g.level]; g.time+=dt;
   while (g.queue.length && g.queue[0].at<=g.time){
-    const {type}=g.queue.shift(), p=pathPoint(L.path,0), hp=ENEMIES[type].hp*(1+0.25*(g.wave-1)); // enemies toughen each wave
+    const {type}=g.queue.shift(), p=pathPoint(L.path,0), hp=ENEMIES[type].hp*(1+0.22*(g.wave-1)); // enemies toughen each wave
     g.enemies.push({id:g.nextId++,type,hp,max:hp,d:0,x:p.x,y:p.y,slow:0,slowT:0,cd:0,blocked:false});
   }
   const byId=new Map(g.enemies.map(e=>[e.id,e])), held=new Set();
