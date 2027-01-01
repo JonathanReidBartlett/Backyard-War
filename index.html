@@ -59,7 +59,7 @@ function ui(){
     return;
   }
   if(sel!==null && !t){
-    const info={sling:'Hits hard',sprinkler:'Slows + soaks',soldiers:'Blocks ground'};
+    const info={sling:'Hits hard',sprinkler:'Support: slows',soldiers:'Blocks ground'};
     for(const [k,T] of Object.entries(TOWERS)) btn(`${T.name}<small>${T.cost[0]} · ${info[k]}</small>`,()=>{ if(build(G,sel,k)) sel=null; },G.gold<T.cost[0]);
     btn('✕',()=>sel=null);
   } else if(t){
