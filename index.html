@@ -16,9 +16,10 @@ main{flex:1;min-height:0;width:100%;display:flex;justify-content:center;align-it
 canvas{max-width:100%;max-height:100%;aspect-ratio:400/660;touch-action:manipulation}
 button{font:inherit;color:#1d2b16;background:#f4d35e;border:0;border-radius:8px;padding:10px 8px;min-height:44px;flex:1}
 button:disabled{opacity:.4}
-header button{flex:0 0 52px}
+header button{flex:0 0 auto;min-width:48px}
+#stats{flex:1;font-size:13px}
 </style></head><body>
-<header><span id="stats"></span><button id="pause">Pause</button><button id="speed">1x</button></header>
+<header><span id="stats"></span><button id="restart">Restart</button><button id="pause">Pause</button><button id="speed">1x</button></header>
 <main><canvas id="c" width="800" height="1320"></canvas></main>
 <footer id="bar"></footer>
 <script src="levels.js"></script>
@@ -116,6 +117,13 @@ $('c').addEventListener('pointerdown',ev=>{
   const i=LEVELS[G.level].spots.findIndex(([sx,sy])=>Math.hypot(sx-x,sy-y)<26);
   sel=i<0?null:i; barKey='';
 });
+// Two taps, so a stray touch can't wipe a game.
+let armed=0;
+function disarm(){ clearTimeout(armed); armed=0; $('restart').textContent='Restart'; }
+$('restart').onclick=()=>{
+  if(!armed){ $('restart').textContent='Sure?'; armed=setTimeout(disarm,2500); return; }
+  disarm(); G=newGame(G.level); sel=null; barKey=''; paused=false; $('pause').textContent='Pause';
+};
 $('pause').onclick=()=>{ paused=!paused; $('pause').textContent=paused?'Play':'Pause'; };
 $('speed').onclick=()=>{ speed=speed===1?2:1; $('speed').textContent=speed+'x'; };
 function frame(now){
