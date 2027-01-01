@@ -45,38 +45,91 @@ function picnic(){
 function plot(x,y){ oval(x+1,y+4,19,13,'#0004'); ball(x,y,18,14,'#b98d55','#6e4c28'); ring(x,y,12,'#fff6',1.5); line(x-5,y,x+5,y,3,'#fff'); line(x,y-5,x,y+5,3,'#fff'); }
 
 // ---------- towers ----------
-function base(t){
-  oval(t.x+3,t.y+10,22,11,'#0005');
-  ball(t.x,t.y+6,20,13,['#c7955a','#c9c9c4','#ffe48a'][t.lvl],['#6b4522','#63635e','#a97800'][t.lvl]);
-  oval(t.x,t.y+3,15,9,'#0002');
-}
-function drawTower(t,G){
-  base(t);
-  const x=t.x,y=t.y-4;
-  if(t.type==='sling'){
-    const a=t.aim??-Math.PI/2, kick=Math.max(0,t.cd/TOWERS.sling.rate[t.lvl]-0.7)*22;
-    ctx.save(); ctx.translate(x,y); ctx.rotate(a); ctx.translate(-kick,0);
-    line(-10,0,3,0,8,'#5b3513'); line(3,0,15,-11,7,'#5b3513'); line(3,0,15,11,7,'#5b3513');
-    line(-10,0,3,0,4,'#a86a2c'); line(3,0,15,-11,3.5,'#a86a2c'); line(3,0,15,11,3.5,'#a86a2c');
-    line(15,-11,6+kick,0,2.5,'#e0463c'); line(15,11,6+kick,0,2.5,'#e0463c'); ball(6+kick,0,4,4,'#bbb','#333'); ctx.restore();
-  } else if(t.type==='sprinkler'){
-    rect(x-4,y-4,8,14,'#8d99a3',2); ball(x,y-6,11,9,'#8ed0ff','#14578f');
-    const a=G.time*(t.cd>0?6:0.8);
-    for(let j=0;j<3;j++){ const b=a+j*TAU/3, ex=x+Math.cos(b)*17, ey=y-6+Math.sin(b)*10; line(x,y-6,ex,ey,5,'#5d6b75'); ball(ex,ey,3.5,3.5,'#fff','#4aa8e0'); }
-    ball(x,y-8,5,5,'#fff','#3a7fb5');
-  } else {
-    rect(x-13,y-8,26,18,'#4f6b2f',3); rect(x-13,y-8,26,6,'#6d8f42',3); rect(x-4,y,8,10,'#26361a',2);
-    line(x+6,y-8,x+6,y-24,2,'#5a3a1a'); ctx.beginPath(); ctx.moveTo(x+7,y-24); ctx.lineTo(x+21,y-20+Math.sin(G.time*5)*2); ctx.lineTo(x+7,y-15); ctx.fillStyle='#d6453f'; ctx.fill();
+// Each level has its own silhouette: wood and plastic, then metal, then war machine.
+function poly(pts,fill,stroke){ ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p)); ctx.closePath(); ctx.fillStyle=fill; ctx.fill(); if(stroke){ ctx.lineWidth=1.2; ctx.strokeStyle=stroke; ctx.stroke(); } }
+function base(t,G){
+  const x=t.x,y=t.y; oval(x+3,y+11,23+t.lvl*2,12,'#0005');
+  if(t.lvl===0){ ball(x,y+6,20,13,'#c7955a','#6b4522'); oval(x,y+4,14,8,'#0002'); }
+  else if(t.lvl===1){ ball(x,y+7,22,14,'#d6d6cf','#5c5c57'); for(let j=0;j<9;j++){ const a=j*TAU/9; ball(x+Math.cos(a)*18,y+6+Math.sin(a)*11,5.5,4,'#d9c79a','#7d6a42'); } }
+  else {
+    ball(x,y+7,25,16,'#7b818c','#1f232b'); ring(x,y+4,19,'#ffd23f',2);
+    for(let j=0;j<8;j++){ const a=j*TAU/8+0.2, px=x+Math.cos(a)*23, py=y+7+Math.sin(a)*14; poly([[px-3,py+1],[px+Math.cos(a)*6,py-7+Math.sin(a)*3],[px+3,py+1]],'#e8edf2','#2a2f38'); }
+    ctx.globalAlpha=0.25+0.15*Math.sin(G.time*4); ring(x,y+6,27,'#ff7a3c',3); ctx.globalAlpha=1;
   }
 }
+function slingshot(t,x,y){
+  const L=t.lvl, a=t.aim??-Math.PI/2, kick=Math.max(0,t.cd/TOWERS.sling.rate[L]-0.7)*22;
+  ctx.save(); ctx.translate(x,y); ctx.rotate(a); ctx.translate(-kick,0);
+  const fork=(w,col,reach,spread)=>{ line(-11,0,3,0,w+1,col); line(3,0,reach,-spread,w,col); line(3,0,reach,spread,w,col); };
+  if(L===0){ fork(7,'#5b3513',14,10); fork(3,'#a86a2c',14,10); line(14,-10,6+kick,0,2,'#d9a066'); line(14,10,6+kick,0,2,'#d9a066'); ball(6+kick,0,3.5,3.5,'#ccc','#555'); }
+  else if(L===1){
+    fork(8,'#2f3a46',17,13); fork(4,'#9fb2c4',17,13); for(const s of [-1,1]){ circle(17,s*13,3.5,'#e0463c'); line(17,s*13,4+kick,0,3,'#e0463c'); }
+    line(-6,-4,-6,4,3,'#c9a227'); ball(4+kick,0,5,5,'#f1f5f9','#46525e');
+  } else {
+    rect(-18,-5,30,10,'#1b1e25',3); rect(-15,-2.5,24,5,'#c9a227',2);
+    for(const s of [-1,1]){
+      poly([[2,s*3],[12,s*20],[23,s*17],[16,s*14],[14,s*5]],'#3a404c','#ffd23f');
+      poly([[12,s*20],[14,s*27],[17,s*19]],'#e8edf2','#2a2f38');
+      line(20,s*17,0+kick,0,2.5,'#ff5a3c'); line(13,s*11,0+kick,0,2,'#ff5a3c');
+    }
+    for(const s of [-5,0,5]){ circle(2+kick,s,4.5,'#ff8a2a88'); ball(2+kick,s,3,3,'#fff2a8','#d9480f'); }
+  }
+  ctx.restore();
+}
+function sprinkler(t,x,y,G){
+  const L=t.lvl, spin=G.time*(t.cd>0?6+L*3:0.8);
+  const head=(cy,n,len,arm,tip,dir=1,barbs=false)=>{
+    for(let j=0;j<n;j++){ const b=spin*dir+j*TAU/n, ex=x+Math.cos(b)*len, ey=cy+Math.sin(b)*len*0.6; line(x,cy,ex,ey,4+L,arm);
+      if(barbs){ const dx=Math.cos(b), dy=Math.sin(b)*0.6; poly([[ex-dy*4,ey+dx*4],[ex+dx*9,ey+dy*9],[ex+dy*4,ey-dx*4]],'#e8edf2','#2a2f38'); }
+      else ball(ex,ey,3.5+L,3.5+L,'#fff',tip); }
+  };
+  if(L===0){ rect(x-3,y-3,6,12,'#3f8f4a',2); head(y-4,2,14,'#57b15f','#2f7d38'); ball(x,y-5,5,5,'#b9f0bf','#2f7d38'); }
+  else if(L===1){
+    rect(x-6,y-12,12,22,'#8a6a1f',3); rect(x-4,y-12,4,22,'#d9b44a',2); rect(x-8,y+2,16,4,'#6b5013',2);
+    head(y-14,4,18,'#c9a227','#2f86c9'); ball(x,y-16,7,7,'#fff1b0','#8a6a1f');
+  } else {
+    for(const s of [-1,1]){ rect(x+s*15-5,y-10,10,20,'#123a5e',5); rect(x+s*15-3,y-8,3,15,'#5fc4ff',2); line(x+s*15,y-8,x,y-4,3,'#39424e'); }
+    rect(x-8,y-22,16,32,'#39424e',4); rect(x-5,y-22,5,32,'#aab6c4',2); ring(x,y-2,5,'#ffd23f',2); line(x,y-2,x+Math.cos(spin/3)*4,y-2+Math.sin(spin/3)*4,1.5,'#fff');
+    head(y-13,4,19,'#6b7684','#123a5e',-1); head(y-26,6,17,'#c5ced8','#123a5e',1,true);
+    ctx.globalAlpha=0.5; circle(x,y-28,11,'#5fd8ff'); ctx.globalAlpha=1; ball(x,y-28,7,7,'#fff','#1479c9');
+  }
+}
+function flag(x,y,h,color,G,skull){ line(x,y,x,y-h,2,'#3a2a1a'); const w=Math.sin(G.time*5)*2; poly([[x+1,y-h],[x+16,y-h+4+w],[x+1,y-h+10]],color); if(skull) circle(x+6,y-h+4+w*0.4,2,'#fff'); }
+function barracks(t,x,y,G){
+  const L=t.lvl;
+  if(L===0){ poly([[x-17,y+9],[x,y-13],[x+17,y+9]],'#7b9c46','#34491c'); poly([[x-5,y+9],[x,y-2],[x+5,y+9]],'#22301a'); flag(x,y-12,12,'#d6453f',G); }
+  else if(L===1){
+    rect(x-16,y-12,32,22,'#5d6b45',4); rect(x-18,y-16,36,7,'#86995e',3); rect(x-5,y-1,10,11,'#1d2612',2);
+    for(const s of [-11,11]) rect(x+s-3,y-6,6,3,'#111',1);
+    for(let j=-2;j<=2;j++) ball(x+j*8,y+11,5,3.5,'#d9c79a','#7d6a42');
+    flag(x+8,y-16,16,'#d6453f',G);
+  } else {
+    rect(x-15,y-16,30,27,'#444b57',2); rect(x-15,y-16,30,4,'#ffd23f',1);
+    for(const s of [-1,1]){ rect(x+s*17-6,y-24,12,35,'#2f3540',2); for(const k of [-5,0,5]) rect(x+s*17+k-1.5,y-28,3,5,'#2f3540'); poly([[x+s*17-6,y-28],[x+s*17,y-40],[x+s*17+6,y-28]],'#a8231c','#ffd23f'); rect(x+s*17-1.5,y-17,3,7,'#ffb13c'); }
+    poly([[x-7,y+11],[x-7,y],[x,y-6],[x+7,y],[x+7,y+11]],'#15181e','#ffd23f'); for(const k of [-3,0,3]) line(x+k,y-1,x+k,y+10,1,'#8a93a0');
+    line(x-5,y-22,x-19,y-25,5,'#15181e'); line(x+5,y-22,x+19,y-25,5,'#15181e');
+    flag(x,y-16,24,'#1b1e25',G,true);
+  }
+}
+function drawTower(t,G){
+  base(t,G);
+  const x=t.x,y=t.y-4;
+  if(t.type==='sling') slingshot(t,x,y-t.lvl*2); else if(t.type==='sprinkler') sprinkler(t,x,y,G); else barracks(t,x,y,G);
+}
 function soldier(s,G){
-  const foe=G.enemies.find(e=>e.id===s.foe), t=G.towers.find(t=>t.id===s.tower), a=foe?Math.atan2(foe.y-s.y,foe.x-s.x):-Math.PI/2;
-  const jab=foe&&s.cd>TOWERS.soldiers.rate[t.lvl]-0.2?8:0, x=s.x,y=s.y;
-  oval(x+2,y+8,8,3.5,'#0004');
-  line(x-3,y+2,x-4,y+8,3.5,'#3b6b1f'); line(x+3,y+2,x+4,y+8,3.5,'#3b6b1f');
-  ball(x,y,5.5,6.5,'#a6dc5c','#3f7a1f'); ball(x,y-8,4.5,4.5,'#b9e77a','#4c8a28'); oval(x,y-10.5,6,3.2,'#35611c');
-  line(x,y,x+Math.cos(a)*(9+jab),y+Math.sin(a)*(9+jab),2.5,'#2c3a1e'); circle(x+Math.cos(a)*(10+jab),y+Math.sin(a)*(10+jab),1.8,'#e8eef2');
-  health(x,y-17,14,s.hp/s.max);
+  const foe=G.enemies.find(e=>e.id===s.foe), t=G.towers.find(t=>t.id===s.tower), L=t.lvl, a=foe?Math.atan2(foe.y-s.y,foe.x-s.x):-Math.PI/2;
+  const jab=foe&&s.cd>TOWERS.soldiers.rate[L]-0.2?8:0, x=s.x,y=s.y, cx=Math.cos(a), cy=Math.sin(a);
+  const [light,dark,helm]=[['#a6dc5c','#3f7a1f','#35611c'],['#b9c98a','#4d5c2c','#8d9aa6'],['#7b8494','#1c2029','#ffd23f']][L];
+  oval(x+2,y+8,8+L,3.5,'#0004');
+  line(x-3,y+2,x-4,y+8,3.5,dark); line(x+3,y+2,x+4,y+8,3.5,dark);
+  if(L===2) poly([[x-6,y-5],[x-10,y+7],[x,y+3]],'#a8231c');
+  ball(x,y,5.5+L*0.7,6.5+L*0.5,light,dark); ball(x,y-8,4.5,4.5,'#f0d2a8','#9a6b3f'); oval(x,y-11,6+L*0.5,3.6,helm);
+  if(L===2) poly([[x-2,y-13],[x,y-20],[x+2,y-13]],'#e0463c');
+  const reach=9+L*3+jab, tx=x+cx*reach, ty=y+cy*reach;
+  line(x,y,tx,ty,2+L*0.5,L===2?'#c9a227':'#3a2a1a');
+  poly([[tx+cx*(5+L*2),ty+cy*(5+L*2)],[tx-cy*(2+L),ty+cx*(2+L)],[tx+cy*(2+L),ty-cx*(2+L)]],'#f1f5f9','#39424e');
+  if(L>0){ const sx=x-cy*6, sy=y+cx*3+1; ball(sx,sy,4+L,5+L,L===2?'#ff6a55':'#dbe4ec',L===2?'#6d1410':'#5d6b77'); circle(sx,sy,1.5,'#ffd23f'); }
+  health(x,y-19-L*3,14+L*2,s.hp/s.max);
 }
 function health(x,y,w,f){ rect(x-w/2-1,y-1,w+2,5,'#000a',2); rect(x-w/2,y,Math.max(0,w*f),3,f>0.5?'#7dff6a':f>0.25?'#ffd23f':'#ff5a4a',1.5); }
 
@@ -111,13 +164,15 @@ function bug(e,G){
 function spray(s){
   const f=Math.min(1,1-s.life/0.5);
   ctx.globalAlpha=1-f*0.6; circle(s.x,s.y,s.r*f,'#8fd8ff40'); ring(s.x,s.y,s.r*f,'#e6f8ff',1.5);
-  for(let j=0;j<10;j++) for(let k=0;k<4;k++){ const d=s.r*Math.max(0,f-k*0.09), a=j*TAU/10+d/60; circle(s.x+Math.cos(a)*d,s.y+Math.sin(a)*d-Math.sin(f*Math.PI)*8,3.5-k*0.7,'#d9f4ff'); }
+  const n=8+(s.lvl||0)*4;
+  for(let j=0;j<n;j++) for(let k=0;k<4;k++){ const d=s.r*Math.max(0,f-k*0.09), a=j*TAU/n+d/60; circle(s.x+Math.cos(a)*d,s.y+Math.sin(a)*d-Math.sin(f*Math.PI)*8,3.5-k*0.7,'#d9f4ff'); }
   ctx.globalAlpha=1;
 }
 function pebble(s){
   const f=Math.min(1,1-s.life/0.3), fly=Math.min(1,f/0.65), at=p=>[s.x+(s.tx-s.x)*p,s.y+(s.ty-s.y)*p-Math.sin(p*Math.PI)*16];
-  if(fly<1){ line(...at(Math.max(0,fly-0.25)),...at(fly),3.5,'#fff9'); ball(...at(fly),5,5,'#ccc','#333'); }
-  else { const b=(f-0.65)/0.35; ctx.globalAlpha=1-b; for(let j=0;j<6;j++){ const a=j*TAU/6; line(s.tx+Math.cos(a)*(4+b*8),s.ty+Math.sin(a)*(4+b*8),s.tx+Math.cos(a)*(9+b*12),s.ty+Math.sin(a)*(9+b*12),3,'#ffe45c'); } ctx.globalAlpha=1; }
+  const L=s.lvl||0;
+  if(fly<1){ line(...at(Math.max(0,fly-0.25-L*0.08)),...at(fly),3.5+L*1.5,['#fff9','#cfe6ffcc','#ff8a2acc'][L]); ball(...at(fly),4+L,4+L,['#ccc','#f1f5f9','#fff2a8'][L],['#444','#46525e','#d9480f'][L]); }
+  else { const b=(f-0.65)/0.35; ctx.globalAlpha=1-b; for(let j=0;j<6;j++){ const a=j*TAU/6; line(s.tx+Math.cos(a)*(4+b*8),s.ty+Math.sin(a)*(4+b*8),s.tx+Math.cos(a)*(9+b*12),s.ty+Math.sin(a)*(9+b*12),3+L,['#ffe45c','#dff1ff','#ff8a2a'][L]); } ctx.globalAlpha=1; }
 }
 function splat(p){
   const f=1-p.life/0.8, R=seeded(p.id*31+7);
