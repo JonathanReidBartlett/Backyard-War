@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Backyard War</title>
+<meta name="claude:search" content="Backyard War is a tower defense game in the style of Kingdom Rush. Place slingshots, sprinklers and toy soldiers to stop ants, beetles and wasps from reaching the picnic.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d2b16">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#1d2b16;color:#fff;font:600 14px system-ui,sans-serif}
+body{display:flex;flex-direction:column;align-items:center}
+header,footer{width:100%;max-width:420px;display:flex;gap:6px;align-items:center;justify-content:space-between;padding:8px}
+main{flex:1;min-height:0;width:100%;display:flex;justify-content:center;align-items:center}
+canvas{max-width:100%;max-height:100%;aspect-ratio:400/660;touch-action:manipulation}
+button{font:inherit;color:#1d2b16;background:#f4d35e;border:0;border-radius:8px;padding:10px 8px;min-height:44px;flex:1}
+button:disabled{opacity:.4}
+header button{flex:0 0 52px}
+</style></head><body>
+<header><span id="stats"></span><button id="pause">Pause</button><button id="speed">1x</button></header>
+<main><canvas id="c" width="800" height="1320"></canvas></main>
+<footer id="bar"></footer>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+<script>
+const $=id=>document.getElementById(id), ctx=$('c').getContext('2d');
+let G, sel=null, paused=false, speed=1, last=0, barKey='';
+function circle(x,y,r,fill){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=fill; ctx.fill(); }
+function ring(x,y,r,color){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.strokeStyle=color; ctx.lineWidth=2; ctx.stroke(); }
+function text(s,x,y,size,color='#fff'){ ctx.fillStyle=color; ctx.font=`700 ${size}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(s,x,y); }
+function draw(){
+  const L=LEVELS[G.level];
+  ctx.setTransform(2,0,0,2,0,0);
+  ctx.fillStyle='#5b9a3c'; ctx.fillRect(0,0,400,660);
+  ctx.beginPath(); L.path.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));
+  ctx.strokeStyle='#c9a46b'; ctx.lineWidth=34; ctx.lineJoin=ctx.lineCap='round'; ctx.stroke();
+  ctx.fillStyle='#d94f4f'; ctx.fillRect(160,615,80,45); text('PICNIC',200,638,13);
+  L.spots.forEach(([x,y],i)=>{ if(!towerAt(G,i)){ circle(x,y,17,'#3f6f2a'); text('+',x,y,20,'#cfe8b8'); } if(sel===i) ring(x,y,21,'#fff'); });
+  for(const t of G.towers){
+    circle(t.x,t.y,18,{sling:'#8a5a33',sprinkler:'#2f86c9',soldiers:'#3d5c2a'}[t.type]);
+    text({sling:'Y',sprinkler:'✳',soldiers:'⚑'}[t.type],t.x,t.y,18);
+    for(let k=0;k<=t.lvl;k++) circle(t.x-8+k*8,t.y+23,3,'#f4d35e');
+    if(sel===t.spot) ring(t.x,t.y,TOWERS[t.type].range[t.lvl],'#ffffff88');
+  }
+  for(const s of G.soldiers) if(s.dead<=0){ circle(s.x,s.y,6,'#7fbf3f'); circle(s.x,s.y-6,3,'#355c1c'); ctx.fillStyle='#fff'; ctx.fillRect(s.x-6,s.y-13,12*Math.max(0,s.hp/s.max),2); }
+  for(const e of G.enemies){
+    const E=ENEMIES[e.type], y=E.flying?e.y-10:e.y;
+    if(E.flying){ circle(e.x,e.y+4,5,'#0003'); circle(e.x-7,y-6,6,'#ffffffaa'); circle(e.x+7,y-6,6,'#ffffffaa'); }
+    circle(e.x,y,E.r,{ant:'#5a1f12',beetle:'#263a5e',wasp:'#f2b705'}[e.type]);
+    circle(e.x-3,y-2,2,'#fff'); circle(e.x+3,y-2,2,'#fff');
+    if(e.slowT>0) ring(e.x,y,E.r+2,'#8fd8ff');
+    ctx.fillStyle='#000a'; ctx.fillRect(e.x-10,y-E.r-7,20,3); ctx.fillStyle='#7dff6a'; ctx.fillRect(e.x-10,y-E.r-7,20*Math.max(0,e.hp)/e.max,3);
+  }
+  for(const s of G.shots){
+    if(s.splash) ring(s.x,s.y,s.r*(1-s.life*2),'#bfeaff');
+    else { const f=1-s.life/0.12; circle(s.x+(s.tx-s.x)*f,s.y+(s.ty-s.y)*f,3,'#fff'); }
+  }
+  if(G.wave===0 && !G.over) text('Tap + to build, then start the wave',200,30,15);
+  if(G.over){
+    ctx.fillStyle='#000b'; ctx.fillRect(0,0,400,660);
+    text(G.over==='won'?'Picnic saved!':'The bugs got lunch',200,290,28);
+    if(G.over==='won') text('★'.repeat(stars(G))+'☆'.repeat(3-stars(G)),200,340,40,'#f4d35e');
+  }
+}
+function btn(label,fn,off){ const b=document.createElement('button'); b.textContent=label; b.disabled=!!off; b.onclick=()=>{fn();barKey='';}; $('bar').appendChild(b); }
+function ui(){
+  const L=LEVELS[G.level];
+  $('stats').textContent=`Gold ${G.gold} · Lives ${G.lives} · Wave ${G.wave}/${L.waves.length}`;
+  const t=sel===null?null:towerAt(G,sel), key=[sel,t&&t.type,t&&t.lvl,G.gold,G.wave,!!G.queue.length,!!G.enemies.length,G.over].join();
+  if(key===barKey) return; barKey=key; $('bar').innerHTML='';
+  if(G.over) return btn('Play again',()=>{G=newGame(G.level);sel=null;});
+  if(sel!==null && !t){
+    for(const [k,T] of Object.entries(TOWERS)) btn(`${T.name} ${T.cost[0]}`,()=>{ if(build(G,sel,k)) sel=null; },G.gold<T.cost[0]);
+    btn('✕',()=>sel=null);
+  } else if(t){
+    const c=TOWERS[t.type].cost[t.lvl+1];
+    btn(c?`Upgrade ${c}`:'Max level',()=>upgrade(G,sel),!c||G.gold<c);
+    btn(`Sell ${Math.floor(t.spent*0.6)}`,()=>{sell(G,sel);sel=null;});
+    btn('✕',()=>sel=null);
+  } else {
+    const done=G.wave>=L.waves.length;
+    btn(done?'Final wave':G.queue.length?'Wave incoming…':G.wave&&G.enemies.length?'Call next wave +15':'Start wave',()=>callWave(G),done||G.queue.length);
+  }
+}
+$('c').addEventListener('pointerdown',ev=>{
+  const r=$('c').getBoundingClientRect(), x=(ev.clientX-r.left)*400/r.width, y=(ev.clientY-r.top)*660/r.height;
+  const i=LEVELS[G.level].spots.findIndex(([sx,sy])=>Math.hypot(sx-x,sy-y)<26);
+  sel=i<0?null:i; barKey='';
+});
+$('pause').onclick=()=>{ paused=!paused; $('pause').textContent=paused?'Play':'Pause'; };
+$('speed').onclick=()=>{ speed=speed===1?2:1; $('speed').textContent=speed+'x'; };
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000||0); last=now;
+  if(!paused) for(let i=0;i<speed;i++) step(G,dt);
+  draw(); ui(); requestAnimationFrame(frame);
+}
+function start(saved){ G=saved&&saved.towers?saved:newGame(0); requestAnimationFrame(frame); }
+window.claude?.hot?.snapshot(()=>G);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+</script></body></html>
