@@ -29,6 +29,35 @@ let G, sel=null, paused=false, speed=1, last=0, barKey='';
 function circle(x,y,r,fill){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=fill; ctx.fill(); }
 function ring(x,y,r,color){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.strokeStyle=color; ctx.lineWidth=2; ctx.stroke(); }
 function text(s,x,y,size,color='#fff'){ ctx.fillStyle=color; ctx.font=`700 ${size}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(s,x,y); }
+function line(x1,y1,x2,y2,w,color){ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineWidth=w; ctx.strokeStyle=color; ctx.lineCap='round'; ctx.stroke(); }
+// Sprinkler: jets of water droplets that swirl out to the edge of its range.
+function drawSpray(s){
+  const f=Math.min(1,1-s.life/0.5);
+  ctx.globalAlpha=1-f*0.6; circle(s.x,s.y,s.r*f,'#8fd8ff40');
+  for(let j=0;j<8;j++) for(let k=0;k<4;k++){
+    const d=s.r*Math.max(0,f-k*0.09), a=j*Math.PI/4+d/60;
+    circle(s.x+Math.cos(a)*d,s.y+Math.sin(a)*d,4-k*0.7,'#d9f4ff');
+  }
+  ctx.globalAlpha=1;
+}
+// Slingshot: a pebble with a trail, then a burst where it lands.
+function drawPebble(s){
+  const f=Math.min(1,1-s.life/0.3), fly=Math.min(1,f/0.65), at=p=>[s.x+(s.tx-s.x)*p,s.y+(s.ty-s.y)*p];
+  if(fly<1){ line(...at(Math.max(0,fly-0.3)),...at(fly),4,'#fff9'); circle(...at(fly),5,'#4a4a4a'); ring(...at(fly),5,'#fff'); }
+  else { const b=(f-0.65)/0.35; ctx.globalAlpha=1-b; for(let j=0;j<6;j++){ const a=j*Math.PI/3; line(s.tx+Math.cos(a)*(4+b*8),s.ty+Math.sin(a)*(4+b*8),s.tx+Math.cos(a)*(9+b*12),s.ty+Math.sin(a)*(9+b*12),3,'#ffe45c'); } ctx.globalAlpha=1; }
+}
+// Moving parts on top of each tower.
+function drawTowerTop(t){
+  if(t.type==='sling'){
+    const a=t.aim??-Math.PI/2, kick=Math.max(0,t.cd/TOWERS.sling.rate[t.lvl]-0.7)*20;
+    ctx.save(); ctx.translate(t.x,t.y); ctx.rotate(a); ctx.translate(-kick,0);
+    line(-8,0,4,0,5,'#f4d35e'); line(4,0,14,-9,5,'#f4d35e'); line(4,0,14,9,5,'#f4d35e'); line(14,-9,14,9,2,'#d94f4f'); ctx.restore();
+  } else if(t.type==='sprinkler'){
+    const a=G.time*(t.cd>0?5:0.8);
+    for(let j=0;j<3;j++){ const b=a+j*2.094; line(t.x,t.y,t.x+Math.cos(b)*13,t.y+Math.sin(b)*13,5,'#e6f8ff'); }
+    circle(t.x,t.y,5,'#1b5f96');
+  } else text('⚑',t.x,t.y,18);
+}
 function draw(){
   const L=LEVELS[G.level];
   ctx.setTransform(2,0,0,2,0,0);
@@ -39,11 +68,13 @@ function draw(){
   L.spots.forEach(([x,y],i)=>{ if(!towerAt(G,i)){ circle(x,y,17,'#3f6f2a'); text('+',x,y,20,'#cfe8b8'); } if(sel===i) ring(x,y,21,'#fff'); });
   for(const t of G.towers){
     circle(t.x,t.y,18,{sling:'#8a5a33',sprinkler:'#2f86c9',soldiers:'#3d5c2a'}[t.type]);
-    text({sling:'Y',sprinkler:'✳',soldiers:'⚑'}[t.type],t.x,t.y,18);
+    drawTowerTop(t);
     for(let k=0;k<=t.lvl;k++) circle(t.x-8+k*8,t.y+23,3,'#f4d35e');
     if(sel===t.spot) ring(t.x,t.y,TOWERS[t.type].range[t.lvl],'#ffffff88');
   }
-  for(const s of G.soldiers) if(s.dead<=0){ circle(s.x,s.y,6,'#7fbf3f'); circle(s.x,s.y-6,3,'#355c1c'); ctx.fillStyle='#fff'; ctx.fillRect(s.x-6,s.y-13,12*Math.max(0,s.hp/s.max),2); }
+  for(const s of G.soldiers) if(s.dead<=0){ const foe=G.enemies.find(e=>e.id===s.foe), t=G.towers.find(t=>t.id===s.tower);
+    if(foe){ const a=Math.atan2(foe.y-s.y,foe.x-s.x), jab=s.cd>TOWERS.soldiers.rate[t.lvl]-0.2?9:0; line(s.x,s.y,s.x+Math.cos(a)*(9+jab),s.y+Math.sin(a)*(9+jab),3,'#fff'); }
+    circle(s.x,s.y,6,'#7fbf3f'); circle(s.x,s.y-6,3,'#355c1c'); ctx.fillStyle='#fff'; ctx.fillRect(s.x-6,s.y-13,12*Math.max(0,s.hp/s.max),2); }
   for(const e of G.enemies){
     const E=ENEMIES[e.type], y=E.flying?e.y-10:e.y;
     if(E.flying){ circle(e.x,e.y+4,5,'#0003'); circle(e.x-7,y-6,6,'#ffffffaa'); circle(e.x+7,y-6,6,'#ffffffaa'); }
@@ -52,10 +83,7 @@ function draw(){
     if(e.slowT>0) ring(e.x,y,E.r+2,'#8fd8ff');
     ctx.fillStyle='#000a'; ctx.fillRect(e.x-10,y-E.r-7,20,3); ctx.fillStyle='#7dff6a'; ctx.fillRect(e.x-10,y-E.r-7,20*Math.max(0,e.hp)/e.max,3);
   }
-  for(const s of G.shots){
-    if(s.splash){ circle(s.x,s.y,s.r,'#8fd8ff55'); ring(s.x,s.y,s.r*(1-s.life*2),'#e6f8ff'); }
-    else { const f=1-s.life/0.12; circle(s.x+(s.tx-s.x)*f,s.y+(s.ty-s.y)*f,3,'#fff'); }
-  }
+  for(const s of G.shots) (s.splash?drawSpray:drawPebble)(s);
   if(G.wave===0 && !G.over) text('Tap + to build, then start the wave',200,30,15);
   if(G.over){
     ctx.fillStyle='#000b'; ctx.fillRect(0,0,400,660);

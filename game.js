@@ -100,10 +100,10 @@ function step(g,dt){
     t.cd=T.rate[t.lvl];
     if (T.splash){
       inRange.forEach(e=>{ hurt(e,T.dmg[t.lvl]+ENEMIES[e.type].armor); e.slow=T.slow[t.lvl]; e.slowT=1.2; });
-      g.shots.push({splash:true,x:t.x,y:t.y,r:T.range[t.lvl],life:0.25});
+      g.shots.push({splash:true,x:t.x,y:t.y,r:T.range[t.lvl],life:0.5});
     } else {
       const e=inRange.reduce((a,b)=>b.d>a.d?b:a); // furthest along the path
-      hurt(e,T.dmg[t.lvl]); g.shots.push({x:t.x,y:t.y,tx:e.x,ty:e.y,life:0.12});
+      hurt(e,T.dmg[t.lvl]); t.aim=Math.atan2(e.y-t.y,e.x-t.x); g.shots.push({x:t.x,y:t.y,tx:e.x,ty:ENEMIES[e.type].flying?e.y-10:e.y,life:0.3});
     }
   }
   g.shots.forEach(s=>s.life-=dt); g.shots=g.shots.filter(s=>s.life>0);
