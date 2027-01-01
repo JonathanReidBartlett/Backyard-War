@@ -1,8 +1,8 @@
 // All stage content is data: add stages here without touching game.js.
 const TOWERS = {
-  sling:    { name:'Slingshot', cost:[80,70,110], dmg:[10,17,28], range:[88,98,110], rate:[0.8,0.7,0.6], air:true },
-  sprinkler:{ name:'Sprinkler', cost:[80,70,100], dmg:[5,10,17],  range:[72,82,92],   rate:[0.9,0.85,0.8], air:true, slow:[0.35,0.45,0.55], splash:true },
-  soldiers: { name:'Toy Soldiers', cost:[80,70,100], dmg:[6,11,18], range:[70,75,80], rate:[0.8,0.75,0.7], hp:[80,140,230], air:false }
+  sling:    { name:'Slingshot', cost:[70,60,100], dmg:[9,15,25], range:[88,98,110], rate:[0.8,0.7,0.6], air:true },
+  sprinkler:{ name:'Sprinkler', cost:[110,90,140], dmg:[5,10,17],  range:[72,82,92],   rate:[0.9,0.85,0.8], air:true, slow:[0.35,0.45,0.55], splash:true },
+  soldiers: { name:'Toy Soldiers', cost:[90,80,120], dmg:[6,11,18], range:[70,75,80], rate:[0.8,0.75,0.7], hp:[80,140,230], air:false }
 };
 const ENEMIES = {
   ant:    { hp:40,  speed:38, gold:6,   armor:0, bite:5,  r:9 },
@@ -12,27 +12,27 @@ const ENEMIES = {
 };
 // tough = extra enemy health per wave, tuned with test.js
 const LEVELS = [
-  { name:'1. The Picnic', tip:'Tap + to build, then start the wave', gold:220, lives:15, tough:0.05, grass:["#79b84a","#4f8f35"],
+  { name:'1. The Picnic', tip:'Tap + to build, then start the wave', gold:220, lives:15, tough:0.02, grass:["#79b84a","#4f8f35"],
     path:[[-20,90],[300,90],[300,240],[90,240],[90,400],[310,400],[310,540],[200,540],[200,660]],
     spots:[[244,162],[256,462],[136,318],[262,588],[46,300],[154,444],[346,168],[232,354],[358,468],[154,192]],
     waves:[[['ant',8,1.1,0]],[['ant',12,0.9,0]],[['ant',8,1,0],['wasp',4,1.4,4]],[['beetle',4,2.5,0],['ant',10,0.7,3]],[['wasp',10,0.9,0],['ant',10,0.8,2]],[['beetle',8,1.8,0],['wasp',6,1.2,5]],[['ant',30,0.4,0],['beetle',5,2.2,4]],[['beetle',12,1.4,0],['wasp',14,0.8,3],['ant',20,0.5,8]]] },
-  { name:'2. Flower Beds', tip:'Soldiers block bugs on the ground', gold:230, lives:15, tough:0.04, grass:["#86bd4c","#579433"],
+  { name:'2. Flower Beds', tip:'Soldiers block bugs on the ground', gold:260, lives:15, tough:0.04, grass:["#86bd4c","#579433"],
     path:[[420,90],[80,90],[80,230],[320,230],[320,370],[80,370],[80,520],[200,520],[200,660]],
     spots:[[136,156],[136,444],[268,300],[130,570],[232,174],[130,282],[322,144],[364,300],[34,156],[34,444]],
     waves:[[['ant',10,0.9,0]],[['ant',10,0.8,0],['beetle',2,3,3]],[['wasp',8,1,0]],[['ant',20,0.5,0]],[['beetle',6,2,0],['wasp',6,1,4]],[['ant',24,0.45,0],['wasp',8,0.9,5]],[['beetle',10,1.4,0],['ant',16,0.6,4]],[['beetle',12,1.3,0],['wasp',16,0.7,4],['ant',20,0.5,6]]] },
-  { name:'3. Garden Hose', tip:'Sprinklers slow whole crowds', gold:240, lives:15, tough:0.19, grass:["#6fae55","#3f8240"],
+  { name:'3. Garden Hose', tip:'Sprinklers slow whole crowds', gold:240, lives:15, tough:0.07, grass:["#6fae55","#3f8240"],
     path:[[200,-20],[200,80],[70,80],[70,300],[200,300],[200,170],[330,170],[330,430],[120,430],[120,560],[200,560],[200,660]],
     spots:[[256,234],[124,228],[178,486],[148,132],[274,354],[154,354],[238,126],[76,492],[274,474],[244,576]],
     waves:[[['ant',14,0.6,0]],[['wasp',6,1.1,0],['ant',10,0.8,2]],[['beetle',5,2.2,0]],[['ant',30,0.35,0]],[['wasp',14,0.7,0]],[['beetle',8,1.5,0],['ant',20,0.5,3]],[['ant',40,0.3,0],['wasp',10,0.8,5]],[['beetle',14,1.2,0],['wasp',14,0.7,4]],[['ant',40,0.3,0],['beetle',12,1.4,3],['wasp',16,0.7,8]]] },
-  { name:'4. The Long Lawn', tip:'Wasps ignore soldiers: bring slingshots', gold:250, lives:15, tough:0.21, grass:["#8ab846","#5c8a2c"],
+  { name:'4. The Long Lawn', tip:'Wasps ignore soldiers: bring slingshots', gold:250, lives:15, tough:0.15, grass:["#8ab846","#5c8a2c"],
     path:[[-20,60],[330,60],[330,520],[200,520],[200,450],[80,450],[80,180],[200,180],[200,660]],
     spots:[[250,468],[154,390],[154,498],[136,252],[244,564],[136,126],[274,138],[244,378],[256,240],[46,114]],
     waves:[[['wasp',6,1.2,0]],[['ant',18,0.6,0]],[['wasp',12,0.8,0],['beetle',3,2.5,3]],[['beetle',8,1.7,0]],[['wasp',20,0.5,0]],[['ant',30,0.4,0],['beetle',6,1.8,4]],[['wasp',22,0.5,0],['ant',20,0.5,4]],[['beetle',14,1.1,0],['wasp',18,0.6,5]],[['wasp',30,0.4,0],['beetle',12,1.3,4]]] },
-  { name:'5. Sandbox', tip:'Beetle armor shrugs off weak hits', gold:360, lives:15, tough:0.4, grass:["#a4b955","#6f8c35"],
+  { name:'5. Sandbox', tip:'Beetle armor shrugs off weak hits', gold:360, lives:15, tough:0.32, grass:["#a4b955","#6f8c35"],
     path:[[60,-20],[60,160],[340,160],[340,300],[60,300],[60,440],[340,440],[340,560],[200,560],[200,660]],
     spots:[[268,504],[286,222],[112,366],[112,90],[124,216],[208,384],[298,384],[178,492],[262,114],[88,486]],
     waves:[[['beetle',4,2,0]],[['ant',20,0.5,0]],[['beetle',6,1.6,0],['wasp',8,0.9,3]],[['ant',36,0.3,0]],[['beetle',10,1.3,0]],[['wasp',20,0.5,0],['beetle',8,1.5,3]],[['ant',40,0.3,0],['beetle',10,1.3,4]],[['beetle',18,0.9,0],['wasp',16,0.6,6]],[['beetle',16,1,0],['wasp',20,0.5,4],['ant',40,0.3,8]]] },
-  { name:'6. Ant Hill', tip:'Boss stage: the Ant Queen is coming', gold:300, lives:15, tough:0.14, grass:["#6a9a48","#3d6b2e"],
+  { name:'6. Ant Hill', tip:'Boss stage: the Ant Queen is coming', gold:360, lives:15, tough:0.31, grass:["#6a9a48","#3d6b2e"],
     path:[[420,80],[90,80],[90,210],[310,210],[310,340],[90,340],[90,470],[310,470],[310,570],[200,570],[200,660]],
     spots:[[232,516],[154,414],[148,156],[232,264],[244,156],[244,396],[136,264],[142,516],[334,132],[46,144]],
     waves:[[['ant',20,0.5,0]],[['wasp',10,0.8,0],['ant',14,0.6,2]],[['beetle',8,1.6,0]],[['ant',40,0.3,0]],[['wasp',18,0.6,0],['beetle',8,1.5,3]],[['ant',30,0.35,0],['beetle',10,1.3,4]],[['wasp',24,0.45,0],['ant',30,0.4,4]],[['beetle',16,1,0],['wasp',16,0.6,5]],[['ant',30,0.4,0],['queen',1,1,6],['beetle',8,1.5,10],['wasp',12,0.7,12]]] }
