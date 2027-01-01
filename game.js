@@ -1,7 +1,7 @@
 // Game rules only: no DOM, so it runs in the browser and in tests.
 function newGame(i){
   const L = LEVELS[i];
-  return { level:i, gold:L.gold, lives:L.lives, wave:0, towers:[], enemies:[], soldiers:[], shots:[], queue:[], time:0, cool:0, over:null, nextId:1 };
+  return { v:2, fx:[], level:i, gold:L.gold, lives:L.lives, wave:0, towers:[], enemies:[], soldiers:[], shots:[], queue:[], time:0, cool:0, over:null, nextId:1 };
 }
 function pathPoint(path, d){
   for (let i=1;i<path.length;i++){
@@ -54,13 +54,19 @@ function callWave(g){
   g.queue.sort((a,b)=>a.at-b.at); g.wave++;
   return true;
 }
-function hurt(e,dmg){ e.hp-=Math.max(1,dmg-ENEMIES[e.type].armor); }
+function hurt(e,dmg){ e.hp-=Math.max(1,dmg*(e.slowT>0?1.4:1)-ENEMIES[e.type].armor); } // wet bugs take 40% more
 function step(g,dt){
   if (g.over) return;
   const L=LEVELS[g.level]; g.time+=dt;
   while (g.queue.length && g.queue[0].at<=g.time){
-    const {type}=g.queue.shift(), p=pathPoint(L.path,0), hp=ENEMIES[type].hp*(1+0.22*(g.wave-1)); // enemies toughen each wave
+    const {type}=g.queue.shift(), p=pathPoint(L.path,0), hp=ENEMIES[type].hp*(1+L.tough*(g.wave-1)); // enemies toughen each wave
     g.enemies.push({id:g.nextId++,type,hp,max:hp,d:0,x:p.x,y:p.y,slow:0,slowT:0,cd:0,blocked:false});
+  }
+  // the queen lays new ants as she walks
+  for (const q of g.enemies.filter(e=>ENEMIES[e.type].spawns)){
+    q.lay=(q.lay??4)-dt;
+    if (q.lay<=0){ q.lay=4; const hp=ENEMIES.ant.hp*(1+L.tough*(g.wave-1)), d=Math.max(0,q.d-20), p=pathPoint(L.path,d);
+      g.enemies.push({id:g.nextId++,type:'ant',hp,max:hp,d,x:p.x,y:p.y,slow:0,slowT:0,cd:0,blocked:false}); }
   }
   const byId=new Map(g.enemies.map(e=>[e.id,e])), held=new Set();
   for (const s of g.soldiers){
@@ -88,7 +94,7 @@ function step(g,dt){
     } else {
       e.d+=E.speed*(e.slowT>0?1-e.slow:1)*dt;
       const p=pathPoint(L.path,e.d);
-      if (p){ e.x=p.x; e.y=p.y; } else { e.leaked=true; g.lives--; }
+      if (p){ if (p.x!==e.x||p.y!==e.y) e.ang=Math.atan2(p.y-e.y,p.x-e.x); e.x=p.x; e.y=p.y; } else { e.leaked=true; g.lives-=E.cost||1; }
     }
   }
   for (const t of g.towers){
@@ -107,7 +113,8 @@ function step(g,dt){
     }
   }
   g.shots.forEach(s=>s.life-=dt); g.shots=g.shots.filter(s=>s.life>0);
-  g.enemies=g.enemies.filter(e=>{ if (e.hp<=0){ g.gold+=ENEMIES[e.type].gold; return false; } return !e.leaked; });
+  g.fx.forEach(p=>p.life-=dt); g.fx=g.fx.filter(p=>p.life>0);
+  g.enemies=g.enemies.filter(e=>{ if (e.hp<=0){ const gold=ENEMIES[e.type].gold; g.gold+=gold; g.fx.push({id:e.id,x:e.x,y:e.y,gold,life:0.8}); return false; } return !e.leaked; });
   if (g.lives<=0){ g.lives=0; g.over='lost'; }
   else if (g.wave===L.waves.length && !g.queue.length && !g.enemies.length) g.over='won';
 }

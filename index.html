@@ -2,110 +2,70 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Backyard War</title>
-<meta name="claude:search" content="Backyard War is a tower defense game in the style of Kingdom Rush. Place slingshots, sprinklers and toy soldiers to stop ants, beetles and wasps from reaching the picnic.">
+<meta name="claude:search" content="Backyard War is a tower defense game in the style of Kingdom Rush. Place slingshots, sprinklers and toy soldiers to stop ants, beetles, wasps and an ant queen from reaching the picnic across six stages.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1d2b16">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{height:100%;background:#1d2b16;color:#fff;font:600 14px system-ui,sans-serif}
+html,body{height:100%;background:#1d2b16;color:#fff;font:700 14px system-ui,sans-serif}
 body{display:flex;flex-direction:column;align-items:center}
-header,footer{width:100%;max-width:420px;display:flex;gap:6px;align-items:center;justify-content:space-between;padding:8px}
+header,footer{width:100%;max-width:420px;display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 8px}
 main{flex:1;min-height:0;width:100%;display:flex;justify-content:center;align-items:center}
-canvas{max-width:100%;max-height:100%;aspect-ratio:400/660;touch-action:manipulation}
-button{font:inherit;color:#1d2b16;background:#f4d35e;border:0;border-radius:8px;padding:10px 8px;min-height:44px;flex:1}
-button:disabled{opacity:.4}
-header button{flex:0 0 auto;min-width:48px}
-#stats{flex:1;font-size:13px}
+canvas{max-width:100%;max-height:100%;aspect-ratio:400/660;touch-action:manipulation;border-radius:10px}
+button{font:inherit;color:#33240a;background:linear-gradient(#ffe48a,#eab93a);border:0;border-bottom:3px solid #9a7212;border-radius:10px;padding:8px 6px;min-height:44px;flex:1;line-height:1.2}
+button:disabled{filter:grayscale(.7);opacity:.55}
+button small{display:block;font-size:12px;font-weight:600}
+header button{flex:0 0 auto;min-width:42px;font-size:13px}
+#stats{flex:1;font-size:12px;white-space:nowrap}
+#map{position:fixed;inset:0;background:radial-gradient(#4f7f34,#1d2b16);overflow:auto;padding:24px 16px;display:none;flex-direction:column;align-items:center;gap:10px}
+#map h1{font-size:30px;color:#ffe48a;text-shadow:0 3px 0 #0008}
+#map button{flex:0 0 auto;width:100%;max-width:340px;font-size:16px}
 </style></head><body>
-<header><span id="stats"></span><button id="restart">Restart</button><button id="pause">Pause</button><button id="speed">1x</button></header>
+<header><button id="menu">Map</button><span id="stats"></span><button id="restart">Restart</button><button id="pause">Pause</button><button id="speed">1x</button></header>
 <main><canvas id="c" width="800" height="1320"></canvas></main>
 <footer id="bar"></footer>
+<div id="map"></div>
 <script src="levels.js"></script>
 <script src="game.js"></script>
+<script src="art.js"></script>
 <script>
-const $=id=>document.getElementById(id), ctx=$('c').getContext('2d');
-let G, sel=null, paused=false, speed=1, last=0, barKey='';
-function circle(x,y,r,fill){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=fill; ctx.fill(); }
-function ring(x,y,r,color){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.strokeStyle=color; ctx.lineWidth=2; ctx.stroke(); }
-function text(s,x,y,size,color='#fff'){ ctx.fillStyle=color; ctx.font=`700 ${size}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(s,x,y); }
-function line(x1,y1,x2,y2,w,color){ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineWidth=w; ctx.strokeStyle=color; ctx.lineCap='round'; ctx.stroke(); }
-// Sprinkler: jets of water droplets that swirl out to the edge of its range.
-function drawSpray(s){
-  const f=Math.min(1,1-s.life/0.5);
-  ctx.globalAlpha=1-f*0.6; circle(s.x,s.y,s.r*f,'#8fd8ff40');
-  for(let j=0;j<8;j++) for(let k=0;k<4;k++){
-    const d=s.r*Math.max(0,f-k*0.09), a=j*Math.PI/4+d/60;
-    circle(s.x+Math.cos(a)*d,s.y+Math.sin(a)*d,4-k*0.7,'#d9f4ff');
-  }
-  ctx.globalAlpha=1;
+const $=id=>document.getElementById(id), context=$('c').getContext('2d');
+let G, sel=null, paused=false, speed=1, last=0, barKey='', best={};
+try{ best=JSON.parse(localStorage.getItem('backyardwar.stars'))||{}; }catch(e){}
+function record(){
+  if(G.over!=='won' || (best[G.level]||0)>=stars(G)) return;
+  best[G.level]=stars(G); try{ localStorage.setItem('backyardwar.stars',JSON.stringify(best)); }catch(e){}
 }
-// Slingshot: a pebble with a trail, then a burst where it lands.
-function drawPebble(s){
-  const f=Math.min(1,1-s.life/0.3), fly=Math.min(1,f/0.65), at=p=>[s.x+(s.tx-s.x)*p,s.y+(s.ty-s.y)*p];
-  if(fly<1){ line(...at(Math.max(0,fly-0.3)),...at(fly),4,'#fff9'); circle(...at(fly),5,'#4a4a4a'); ring(...at(fly),5,'#fff'); }
-  else { const b=(f-0.65)/0.35; ctx.globalAlpha=1-b; for(let j=0;j<6;j++){ const a=j*Math.PI/3; line(s.tx+Math.cos(a)*(4+b*8),s.ty+Math.sin(a)*(4+b*8),s.tx+Math.cos(a)*(9+b*12),s.ty+Math.sin(a)*(9+b*12),3,'#ffe45c'); } ctx.globalAlpha=1; }
+function load(i){ G=newGame(i); sel=null; barKey=''; paused=false; $('pause').textContent='Pause'; $('map').style.display='none'; }
+function showMap(){
+  const m=$('map'); m.style.display='flex'; m.innerHTML='<h1>Backyard War</h1><p>World 1: The Lawn</p>';
+  LEVELS.forEach((L,i)=>{
+    const b=document.createElement('button'), open=true; // all unlocked while play-testing; lock again with: i===0||best[i-1]
+    b.disabled=!open; b.innerHTML=`${L.name}<small>${open?'★'.repeat(best[i]||0)+'☆'.repeat(3-(best[i]||0)):'Win the stage before to unlock'}</small>`;
+    b.onclick=()=>load(i); m.appendChild(b);
+  });
 }
-// Moving parts on top of each tower.
-function drawTowerTop(t){
-  if(t.type==='sling'){
-    const a=t.aim??-Math.PI/2, kick=Math.max(0,t.cd/TOWERS.sling.rate[t.lvl]-0.7)*20;
-    ctx.save(); ctx.translate(t.x,t.y); ctx.rotate(a); ctx.translate(-kick,0);
-    line(-8,0,4,0,5,'#f4d35e'); line(4,0,14,-9,5,'#f4d35e'); line(4,0,14,9,5,'#f4d35e'); line(14,-9,14,9,2,'#d94f4f'); ctx.restore();
-  } else if(t.type==='sprinkler'){
-    const a=G.time*(t.cd>0?5:0.8);
-    for(let j=0;j<3;j++){ const b=a+j*2.094; line(t.x,t.y,t.x+Math.cos(b)*13,t.y+Math.sin(b)*13,5,'#e6f8ff'); }
-    circle(t.x,t.y,5,'#1b5f96');
-  } else text('⚑',t.x,t.y,18);
-}
-function draw(){
-  const L=LEVELS[G.level];
-  ctx.setTransform(2,0,0,2,0,0);
-  ctx.fillStyle='#5b9a3c'; ctx.fillRect(0,0,400,660);
-  ctx.beginPath(); L.path.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));
-  ctx.strokeStyle='#c9a46b'; ctx.lineWidth=34; ctx.lineJoin=ctx.lineCap='round'; ctx.stroke();
-  ctx.fillStyle='#d94f4f'; ctx.fillRect(160,615,80,45); text('PICNIC',200,638,13);
-  L.spots.forEach(([x,y],i)=>{ if(!towerAt(G,i)){ circle(x,y,17,'#3f6f2a'); text('+',x,y,20,'#cfe8b8'); } if(sel===i) ring(x,y,21,'#fff'); });
-  for(const t of G.towers){
-    circle(t.x,t.y,18,{sling:'#8a5a33',sprinkler:'#2f86c9',soldiers:'#3d5c2a'}[t.type]);
-    drawTowerTop(t);
-    for(let k=0;k<=t.lvl;k++) circle(t.x-8+k*8,t.y+23,3,'#f4d35e');
-    if(sel===t.spot) ring(t.x,t.y,TOWERS[t.type].range[t.lvl],'#ffffff88');
-  }
-  for(const s of G.soldiers) if(s.dead<=0){ const foe=G.enemies.find(e=>e.id===s.foe), t=G.towers.find(t=>t.id===s.tower);
-    if(foe){ const a=Math.atan2(foe.y-s.y,foe.x-s.x), jab=s.cd>TOWERS.soldiers.rate[t.lvl]-0.2?9:0; line(s.x,s.y,s.x+Math.cos(a)*(9+jab),s.y+Math.sin(a)*(9+jab),3,'#fff'); }
-    circle(s.x,s.y,6,'#7fbf3f'); circle(s.x,s.y-6,3,'#355c1c'); ctx.fillStyle='#fff'; ctx.fillRect(s.x-6,s.y-13,12*Math.max(0,s.hp/s.max),2); }
-  for(const e of G.enemies){
-    const E=ENEMIES[e.type], y=E.flying?e.y-10:e.y;
-    if(E.flying){ circle(e.x,e.y+4,5,'#0003'); circle(e.x-7,y-6,6,'#ffffffaa'); circle(e.x+7,y-6,6,'#ffffffaa'); }
-    circle(e.x,y,E.r,{ant:'#5a1f12',beetle:'#263a5e',wasp:'#f2b705'}[e.type]);
-    circle(e.x-3,y-2,2,'#fff'); circle(e.x+3,y-2,2,'#fff');
-    if(e.slowT>0) ring(e.x,y,E.r+2,'#8fd8ff');
-    ctx.fillStyle='#000a'; ctx.fillRect(e.x-10,y-E.r-7,20,3); ctx.fillStyle='#7dff6a'; ctx.fillRect(e.x-10,y-E.r-7,20*Math.max(0,e.hp)/e.max,3);
-  }
-  for(const s of G.shots) (s.splash?drawSpray:drawPebble)(s);
-  if(G.wave===0 && !G.over) text('Tap + to build, then start the wave',200,30,15);
-  if(G.over){
-    ctx.fillStyle='#000b'; ctx.fillRect(0,0,400,660);
-    text(G.over==='won'?'Picnic saved!':'The bugs got lunch',200,290,28);
-    if(G.over==='won') text('★'.repeat(stars(G))+'☆'.repeat(3-stars(G)),200,340,40,'#f4d35e');
-  }
-}
-function btn(label,fn,off){ const b=document.createElement('button'); b.textContent=label; b.disabled=!!off; b.onclick=()=>{fn();barKey='';}; $('bar').appendChild(b); }
+function btn(label,fn,off){ const b=document.createElement('button'); b.innerHTML=label; b.disabled=!!off; b.onclick=()=>{fn();barKey='';}; $('bar').appendChild(b); }
 function ui(){
   const L=LEVELS[G.level];
-  $('stats').textContent=`Gold ${G.gold} · Lives ${G.lives} · Wave ${G.wave}/${L.waves.length}`;
-  const t=sel===null?null:towerAt(G,sel), key=[sel,t&&t.type,t&&t.lvl,G.gold,G.wave,!!G.queue.length,!!G.enemies.length,G.over].join();
+  $('stats').textContent=`●${G.gold} ♥${G.lives} ⚑${G.wave}/${L.waves.length}`;
+  const t=sel===null?null:towerAt(G,sel), key=[G.level,sel,t&&t.type,t&&t.lvl,G.gold,G.wave,!!G.queue.length,!!G.enemies.length,G.over].join();
   if(key===barKey) return; barKey=key; $('bar').innerHTML='';
-  if(G.over) return btn('Play again',()=>{G=newGame(G.level);sel=null;});
+  if(G.over){
+    btn('Play again',()=>load(G.level));
+    if(G.over==='won' && LEVELS[G.level+1]) btn('Next stage ▶',()=>load(G.level+1));
+    return;
+  }
   if(sel!==null && !t){
-    for(const [k,T] of Object.entries(TOWERS)) btn(`${T.name} ${T.cost[0]}`,()=>{ if(build(G,sel,k)) sel=null; },G.gold<T.cost[0]);
+    const info={sling:'Hits hard',sprinkler:'Slows + soaks',soldiers:'Blocks ground'};
+    for(const [k,T] of Object.entries(TOWERS)) btn(`${T.name}<small>${T.cost[0]} · ${info[k]}</small>`,()=>{ if(build(G,sel,k)) sel=null; },G.gold<T.cost[0]);
     btn('✕',()=>sel=null);
   } else if(t){
     const c=TOWERS[t.type].cost[t.lvl+1];
-    btn(c?`Upgrade ${c}`:'Max level',()=>upgrade(G,sel),!c||G.gold<c);
-    btn(`Sell ${Math.floor(t.spent*0.6)}`,()=>{sell(G,sel);sel=null;});
+    btn(c?`Upgrade<small>${c}</small>`:'Max level',()=>upgrade(G,sel),!c||G.gold<c);
+    btn(`Sell<small>${Math.floor(t.spent*0.6)}</small>`,()=>{sell(G,sel);sel=null;});
     btn('✕',()=>sel=null);
   } else {
     const done=G.wave>=L.waves.length;
@@ -114,7 +74,7 @@ function ui(){
 }
 $('c').addEventListener('pointerdown',ev=>{
   const r=$('c').getBoundingClientRect(), x=(ev.clientX-r.left)*400/r.width, y=(ev.clientY-r.top)*660/r.height;
-  const i=LEVELS[G.level].spots.findIndex(([sx,sy])=>Math.hypot(sx-x,sy-y)<26);
+  const i=LEVELS[G.level].spots.findIndex(([sx,sy])=>Math.hypot(sx-x,sy-y)<28);
   sel=i<0?null:i; barKey='';
 });
 // Two taps, so a stray touch can't wipe a game.
@@ -122,16 +82,21 @@ let armed=0;
 function disarm(){ clearTimeout(armed); armed=0; $('restart').textContent='Restart'; }
 $('restart').onclick=()=>{
   if(!armed){ $('restart').textContent='Sure?'; armed=setTimeout(disarm,2500); return; }
-  disarm(); G=newGame(G.level); sel=null; barKey=''; paused=false; $('pause').textContent='Pause';
+  disarm(); load(G.level);
 };
+$('menu').onclick=()=>{ paused=true; $('pause').textContent='Play'; showMap(); const b=document.createElement('button'); b.textContent='Back to game'; b.onclick=()=>$('map').style.display='none'; $('map').appendChild(b); };
 $('pause').onclick=()=>{ paused=!paused; $('pause').textContent=paused?'Play':'Pause'; };
 $('speed').onclick=()=>{ speed=speed===1?2:1; $('speed').textContent=speed+'x'; };
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000||0); last=now;
-  if(!paused) for(let i=0;i<speed;i++) step(G,dt);
-  draw(); ui(); requestAnimationFrame(frame);
+  if(!paused && $('map').style.display==='none') for(let i=0;i<speed;i++) step(G,dt);
+  record(); drawGame(context,G,sel); ui(); requestAnimationFrame(frame);
 }
-function start(saved){ G=saved&&saved.towers?saved:newGame(0); requestAnimationFrame(frame); }
+function start(saved){
+  $('map').style.display='none';
+  if(saved&&saved.v===2) G=saved; else { G=newGame(0); showMap(); }
+  requestAnimationFrame(frame);
+}
 window.claude?.hot?.snapshot(()=>G);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 </script></body></html>

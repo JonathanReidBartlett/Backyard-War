@@ -1,24 +1,27 @@
+// Balance and map checks: node test.js
 const fs=require('fs');
-const src=fs.readFileSync(__dirname+'/levels.js','utf8')+fs.readFileSync(__dirname+'/game.js','utf8').replace(/if \(typeof module.*\n?$/,'');
-const api=new Function(src+'return {newGame,build,upgrade,callWave,step,stars,towerAt}')();
-function play(plan){
-  const g=api.newGame(0); let i=0;
-  for(let n=0;n<40000 && !g.over;n++){
-    while(i<plan.length){ const [a,s,t]=plan[i]; if(a==='b'?api.build(g,s,t):api.upgrade(g,s)) i++; else break; }
+const src=['levels.js','game.js'].map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\n').replace(/if \(typeof module.*\n?$/,'');
+const api=new Function(src+'return {LEVELS,TOWERS,pathPoint,newGame,build,upgrade,callWave,step,towerAt}')();
+// A simple scripted player: mixes towers, fills 6 spots, upgrades, then fills the rest.
+function play(i,mode){
+  const g=api.newGame(i), mix=mode==='slings'?['sling']:['sling','soldiers','sling','sprinkler','sling','soldiers'];
+  for(let n=0;n<60000 && !g.over;n++){
+    if(mode!=='none' && n%10===0){
+      const built=g.towers.length, next=g.towers.filter(t=>t.lvl<2).sort((a,b)=>a.lvl-b.lvl||a.id-b.id)[0];
+      if(built<6 || (built<api.LEVELS[i].spots.length && (!next||next.lvl>0))) api.build(g,built,mix[built%mix.length]);
+      else if(next) api.upgrade(g,next.spot);
+    }
     if(!g.queue.length && !g.enemies.length) api.callWave(g);
     api.step(g,0.05);
   }
-  return `${g.over} wave ${g.wave} lives ${g.lives}`;
+  return {over:g.over,wave:g.wave,lives:g.lives};
 }
-const b=(s,t)=>['b',s,t], u=s=>['u',s];
-console.log('no towers :',play([]));
-console.log('lazy      :',play([b(4,'sling'),b(5,'sling')]));
-console.log('slings    :',play([4,5,0,1,3,7,2,8,9,6].map(s=>b(s,'sling')).concat([4,5,3,7,1,4,5,3,7,1].map(u))));
-console.log('mixed     :',play([b(4,'sling'),b(5,'soldiers'),b(3,'sprinkler'),b(7,'sling'),b(1,'sling'),u(4),u(7),b(8,'soldiers'),u(1),b(2,'sling'),u(4),u(5),u(3),u(7),b(9,'sling'),b(0,'sprinkler'),u(1),u(2),u(9),u(8)]));
-// every tower must reach the path from every build spot
-const cov=new Function(src+'return {LEVELS,TOWERS,pathPoint}')();
-for (const L of cov.LEVELS) L.spots.forEach(([x,y],i)=>{ for (const [k,T] of Object.entries(cov.TOWERS)){
-  let n=0,p; for(let d=0;p=cov.pathPoint(L.path,d);d++) if(Math.hypot(p.x-x,p.y-y)<=T.range[0]) n++;
-  if (n<60){ console.log('DEAD SPOT',L.name,i,k,n); process.exitCode=1; }
-}});
-console.log('spot coverage checked');
+module.exports={api,play};
+if(require.main===module){
+  api.LEVELS.forEach((L,i)=>{
+    const m=play(i,'mixed'), s=play(i,'slings'), n=play(i,'none');
+    console.log(L.name.padEnd(18),'tough',L.tough,'| mixed',m.over,m.lives,'| slings only',s.over,s.lives,'| no towers',n.over);
+    if(m.over!=='won'||n.over!=='lost') process.exitCode=1;
+    L.spots.forEach(([x,y],k)=>{ for(const [type,T] of Object.entries(api.TOWERS)){ let c=0,p; for(let d=0;(p=api.pathPoint(L.path,d));d++) if(Math.hypot(p.x-x,p.y-y)<=T.range[0]) c++; if(c<60){ console.log('DEAD SPOT',L.name,k,type,c); process.exitCode=1; } } });
+  });
+}
